@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Answerly — screen answer engine</title>
+<meta name="theme-color" content="#0a0b0d" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Answerly" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="stylesheet" href="styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁</text></svg>" />
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="mark"><span></span></div>
+    <div>
+      <h1>Answerly</h1>
+      <p class="sub">screen answer engine</p>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <div class="pill" id="pillStatus"><i></i><span id="statusText">standby</span></div>
+    <div class="pill ghostly" id="pillModel"><span id="modelText">no key</span></div>
+  </div>
+
+  <div class="top-actions">
+    <button class="btn ghost" id="btnPip" title="Float an always-on-top answer window">Overlay</button>
+    <button class="btn ghost" id="btnSettings" title="Settings">⚙</button>
+    <button class="btn primary" id="btnStart">Start watching</button>
+  </div>
+</header>
+
+<main class="grid">
+
+  <!-- ─────────── LEFT: capture ─────────── -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Live capture</h2>
+      <div class="chips">
+        <button class="chip" id="btnShot" title="Solve a screenshot or photo instead">Screenshot</button>
+        <button class="chip" id="btnRegion" title="Only scan a part of the screen">Full screen</button>
+        <button class="chip" id="btnSnap" title="Scan one frame right now">Scan now</button>
+      </div>
+    </div>
+
+    <div class="m-quick" id="mQuick">
+      <button class="btn primary wide" id="mShot">Scan a question</button>
+      <button class="btn ghost wide" id="mPaste">Paste from clipboard</button>
+    </div>
+
+    <div class="screen" id="screen">
+      <video id="video" playsinline muted></video>
+      <img id="shotView" alt="" hidden />
+      <canvas id="strip"></canvas>
+      <div class="placeholder" id="placeholder">
+        <div class="eye"><div class="iris"></div></div>
+        <p>Press <b>Start watching</b> → pick a screen or window<br />and Answerly starts reading it.</p>
+        <p class="thiny">On a phone? Use <b>Screenshot</b> to solve a picture instead.</p>
+      </div>
+      <div class="region" id="region" hidden></div>
+      <div class="sweep" id="sweep"></div>
+      <div class="hud" id="hud" hidden>
+        <span id="hudFps">0 frames</span>
+        <span id="hudMs">0 ms</span>
+        <span id="hudCount">0 scans</span>
+        <span id="hudSeen">no question</span>
+      </div>
+    </div>
+
+    <div class="alert" id="alertBar" hidden></div>
+    <div class="tape" id="tape"></div>
+
+    <div class="controls" id="controls">
+      <button class="ctls-toggle" id="btnCtls" aria-expanded="false" aria-controls="ctlsBody">
+        <span>Tuning &amp; tools</span><i>▾</i>
+      </button>
+      <div class="ctls-body" id="ctlsBody">
+        <label class="ctl">
+          <span>Interval</span>
+          <input type="range" id="rngInterval" min="1" max="15" step="0.5" value="3" />
+          <b id="lblInterval">3.0s</b>
+        </label>
+        <label class="ctl">
+          <span>Auto-solve</span>
+          <input type="checkbox" id="chkAuto" checked class="switch" />
+        </label>
+        <label class="ctl">
+          <span>Sound</span>
+          <input type="checkbox" id="chkSound" checked class="switch" />
+        </label>
+        <div class="tools">
+          <button class="chip" id="btnDiag">What I see</button>
+          <button class="chip" id="btnDiagnose" title="Find out why no answer is coming">Diagnose</button>
+          <button class="chip" id="btnFrame" title="Save the exact image the model is sent">Frame</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="diag" id="diag" hidden>
+      <div class="diag-body">
+        <img id="diagThumb" alt="last frame sent to the model" />
+        <div class="diag-side">
+          <div class="diag-line" id="diagLine">nothing sent yet</div>
+          <div class="diag-raw" id="diagRaw"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── RIGHT: answer ─────────── -->
+  <section class="panel answer-panel">
+    <div class="panel-head">
+      <h2>Answer</h2>
+      <div class="chips">
+        <button class="chip" id="btnCopy">Copy</button>
+        <button class="chip" id="btnClear">Clear</button>
+      </div>
+    </div>
+
+    <div class="answer" id="answer">
+      <div class="empty" id="answerEmpty">
+        <div class="radar"></div>
+        <p>Nothing detected yet.<br /><span>Answers appear here the moment a question shows up.</span></p>
+        <button class="btn primary m-cta" id="mEmptyShot">Scan a question</button>
+      </div>
+
+      <div class="answer-body" id="answerBody" hidden>
+        <div class="answer-top">
+          <div class="letter" id="ansLetter">A</div>
+          <div class="meta">
+            <div class="ansText" id="ansText">—</div>
+            <div class="conf">
+              <div class="ring" id="confRing"><span id="confVal">0</span></div>
+              <div class="conf-lbl">confidence</div>
+            </div>
+          </div>
+        </div>
+        <div class="qwrap">
+          <div class="qlabel">question</div>
+          <div class="qtext" id="qText"></div>
+        </div>
+        <div class="opts" id="opts"></div>
+        <div class="why" id="why"></div>
+      </div>
+    </div>
+
+    <div class="history-head">
+      <h3>History</h3>
+      <span id="histCount">0</span>
+    </div>
+    <div class="history" id="history"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="sep"><kbd>s</kbd> start / stop</div>
+  <div class="sep"><kbd>c</kbd> copy answer</div>
+  <div class="sep"><kbd>o</kbd> overlay window</div>
+  <div class="sep"><kbd>Esc</kbd> close panel</div>
+  <div class="dotline"></div>
+  <div class="sep">runs locally · your key never leaves this browser</div>
+</footer>
+
+<nav class="mobilebar" id="mobilebar">
+  <button class="mb" id="mbStart"><i>▶</i>Start</button>
+  <button class="mb" id="mbScan"><i>⌖</i>Scan</button>
+  <button class="mb" id="mbShot"><i>📷</i>Photo</button>
+  <button class="mb" id="mbSet"><i>⚙</i>Settings</button>
+</nav>
+
+<input type="file" id="fileInput" accept="image/*" hidden />
+<input type="file" id="fileInputCam" accept="image/*" capture="environment" hidden />
+
+<!-- ─────────── FLOATING SCREENSHOT BUTTON ─────────── -->
+<button class="fab" id="fab" title="Take a screenshot and solve it">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+    <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2a2 2 0 0 0 1.7-.9l.5-.8A2 2 0 0 1 10.6 3h2.8a2 2 0 0 1 1.7.9l.5.8a2 2 0 0 0 1.7.9h1.2A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z" />
+    <circle cx="12" cy="12.2" r="3.4" />
+  </svg>
+</button>
+<div class="fabsheet" id="fabSheet" hidden>
+  <div class="fabsheet-title">Solve a screenshot</div>
+  <button class="fabitem" id="fabScreen"><b>Capture my screen</b><span>One frame, answered right away</span></button>
+  <button class="fabitem" id="fabPhoto"><b>Photo or file</b><span>Camera or gallery on a phone</span></button>
+  <button class="fabitem" id="fabPaste"><b>Paste from clipboard</b><span>Or just press Ctrl + V anywhere</span></button>
+</div>
+
+<!-- ─────────── SETTINGS ─────────── -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h2>Settings</h2>
+    <button class="btn ghost" id="btnCloseSettings">✕</button>
+  </div>
+
+  <div class="field">
+    <label>Provider</label>
+    <select id="selProvider">
+      <option value="gemini">Google Gemini · free tier</option>
+      <option value="openrouter">OpenRouter · free models</option>
+      <option value="groq">Groq · free tier</option>
+      <option value="openai">OpenAI</option>
+      <option value="anthropic">Anthropic</option>
+      <option value="custom">Custom (OpenAI-compatible)</option>
+    </select>
+    <p class="hint" id="hintProvider">Get a free key at aistudio.google.com/apikey</p>
+  </div>
+
+  <div class="field">
+    <label>Model</label>
+    <div class="combo">
+      <input id="inpModel" type="text" placeholder="gemini-2.5-flash" spellcheck="false" autocomplete="off" />
+      <button class="btn ghost tiny" id="btnModels" title="Load every model this key can use">↻</button>
+      <div class="combo-list" id="comboList" hidden>
+        <div class="combo-search">
+          <input id="comboSearch" type="text" placeholder="Search models — name, family, :free…" spellcheck="false" autocomplete="off" />
+          <span class="combo-count" id="comboCount"></span>
+        </div>
+        <div class="combo-results" id="comboResults"></div>
+      </div>
+    </div>
+    <div class="picks" id="modelPicks" hidden></div>
+    <p class="hint" id="hintModel">Vision model. Flash is fast + cheap.</p>
+    <p class="hint model-status" id="modelStatus">Paste a key above — your models load automatically.</p>
+  </div>
+
+  <div class="field">
+    <label>API key</label>
+    <div class="keyrow">
+      <input id="inpKey" type="password" placeholder="paste your free key" spellcheck="false" autocomplete="off" />
+      <button class="btn ghost tiny" id="btnEye">show</button>
+    </div>
+    <p class="hint">Stored only in this browser (localStorage). Never sent anywhere except your provider.</p>
+    <button class="btn ghost tiny" id="btnTest" style="margin-top:8px">Test key</button>
+    <p class="hint test-out" id="testOut"></p>
+  </div>
+
+  <div class="field" id="fieldBase" hidden>
+    <label>Base URL</label>
+    <input id="inpBase" type="text" placeholder="https://your-endpoint/v1" spellcheck="false" />
+  </div>
+
+  <div class="field">
+    <label>Detection</label>
+    <select id="selSens">
+      <option value="strict">Strict — only fully visible questions</option>
+      <option value="balanced" selected>Balanced — recommended</option>
+      <option value="eager">Eager — grab anything question-shaped</option>
+    </select>
+    <p class="hint" id="hintSens">If nothing is detected, move to Eager.</p>
+  </div>
+
+  <div class="field">
+    <label>Frame detail</label>
+    <select id="selDetail">
+      <option value="1200">Fast — 1200px (cheapest)</option>
+      <option value="2000" selected>Sharp — 2000px (recommended)</option>
+      <option value="2800">Ultra — 2800px (small text, 4K screens)</option>
+    </select>
+    <p class="hint" id="hintDetail">Small or blurry on-screen text needs Sharp or Ultra.</p>
+  </div>
+
+  <div class="field">
+    <label>Alerts</label>
+    <label class="ctl"><span>Desktop notification for each new answer</span><input type="checkbox" id="chkNotify" class="switch" checked /></label>
+    <label class="ctl" style="margin-top:10px"><span>Copy the answer to the clipboard automatically</span><input type="checkbox" id="chkAutoCopy" class="switch" /></label>
+    <label class="ctl" style="margin-top:10px"><span>Read the screen text first (better with weak models)</span><input type="checkbox" id="chkOcr" class="switch" /></label>
+    <label class="ctl" style="margin-top:10px"><span>Stop the browser throttling this tab</span><input type="checkbox" id="chkKeep" class="switch" checked /></label>
+  </div>
+
+  <div class="field">
+    <label>Scan area</label>
+    <div class="row">
+      <label class="ctl tight"><span>Left</span><input type="number" id="regX" min="0" max="100" value="0" /></label>
+      <label class="ctl tight"><span>Top</span><input type="number" id="regY" min="0" max="100" value="0" /></label>
+      <label class="ctl tight"><span>Width</span><input type="number" id="regW" min="5" max="100" value="100" /></label>
+      <label class="ctl tight"><span>Height</span><input type="number" id="regH" min="5" max="100" value="100" /></label>
+    </div>
+    <p class="hint">Percent of the captured screen. Drag on the preview to set it.</p>
+  </div>
+
+  <button class="btn primary wide" id="btnSave">Save settings</button>
+  <p class="tiny-note">Everything runs in your browser. No server, no account, no tracking.</p>
+</aside>
+
+<!-- ─────────── ONBOARDING ─────────── -->
+<div class="onboard" id="onboard">
+  <div class="onboard-card">
+    <div class="mark big"><span></span></div>
+    <h2>Three steps to god mode</h2>
+    <ol class="steps">
+      <li><b>Paste a free API key.</b> Gemini, OpenRouter or Groq — all have free tiers. It stays in this browser.</li>
+      <li><b>Share the screen</b> you want watched — or just snap a photo on your phone.</li>
+      <li><b>Walk away.</b> Answerly solves every question that appears, pings you, and floats the answer on top.</li>
+    </ol>
+    <div class="onboard-actions">
+      <button class="btn primary" id="btnOnboardGo">Add my API key</button>
+      <button class="btn ghost" id="btnOnboardSkip">I know what I'm doing</button>
+    </div>
+  </div>
+</div>
+
+<div class="report" id="report" hidden>
+  <div class="report-card">
+    <div class="report-head">
+      <h2>Diagnose</h2>
+      <div class="report-acts">
+        <button class="btn ghost tiny" id="reportCopy">Copy</button>
+        <button class="btn ghost tiny" id="reportClose">Close</button>
+      </div>
+    </div>
+    <pre class="report-pre" id="reportPre">running?</pre>
+    <p class="report-foot">Copy this and send it to me if something still looks wrong.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="providers.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
